@@ -7,4 +7,9 @@ public sealed class Config
     public List<ProjectRef> ProjectPaths { get; set; } = [];
 }
 
-public sealed record ProjectRef(string Path, string Folder);
+public sealed record ProjectRef(string Path, string Folder)
+{
+    public string? Remote { get; set; }
+
+    public string? Branch { get; set; }
+}

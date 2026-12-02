@@ -13,10 +13,21 @@ var watchOption = new Option<bool>("--watch")
     Description = "Keep running and re-sync when solution files change."
 };
 
+var initConfigArgument = new Argument<FileInfo>("config")
+{
+    Description = "Path to an existing XML configuration file."
+};
+
+var initCommand = new Command("init", "Clone missing source repositories and perform the initial sync.")
+{
+    initConfigArgument
+};
+
 var rootCommand = new RootCommand("Keeps an aggregate solution in sync with source solutions.")
 {
     configArgument,
-    watchOption
+    watchOption,
+    initCommand
 };
 
 rootCommand.SetAction(async (parse, cancellationToken) =>
@@ -89,6 +100,21 @@ rootCommand.SetAction(async (parse, cancellationToken) =>
     return 0;
 });
 
+initCommand.SetAction(async (parse, cancellationToken) =>
+{
+    var configFile = parse.GetValue(initConfigArgument)!;
+    if (!File.Exists(configFile.FullName))
+        throw new FileNotFoundException("Configuration file not found.", configFile.FullName);
+
+    var config = ReadConfig(configFile);
+    await Initializer.InitializeAsync(config, cancellationToken);
+
+    var sync = new Synchronizer(config);
+    await sync.FromSourcesAsync(null, cancellationToken);
+    Console.WriteLine($"Initialized and synced {sync.AggregatePath}");
+    return 0;
+});
+
 return await rootCommand.Parse(args).InvokeAsync();
 
 static Config ReadConfig(FileInfo file)
@@ -105,7 +131,11 @@ static Config ReadConfig(FileInfo file)
     if (config.ProjectPaths.Count == 0 && configuration.GetSection("ProjectPaths").Exists())
     {
         var section = configuration.GetSection("ProjectPaths");
-        config.ProjectPaths.Add(new ProjectRef(section["Path"] ?? "", section["Folder"] ?? ""));
+        config.ProjectPaths.Add(new ProjectRef(section["Path"] ?? "", section["Folder"] ?? "")
+        {
+            Remote = section["Remote"],
+            Branch = section["Branch"]
+        });
     }
 
     if (string.IsNullOrWhiteSpace(config.SolutionPath))
@@ -114,6 +144,8 @@ static Config ReadConfig(FileInfo file)
         throw new InvalidOperationException("ProjectPaths must contain at least one entry.");
     if (config.ProjectPaths.Any(p => string.IsNullOrWhiteSpace(p.Path) || string.IsNullOrWhiteSpace(p.Folder)))
         throw new InvalidOperationException("Each ProjectPaths entry requires a Path and Folder.");
+    if (config.ProjectPaths.Any(p => !string.IsNullOrWhiteSpace(p.Branch) && string.IsNullOrWhiteSpace(p.Remote)))
+        throw new InvalidOperationException("A ProjectPaths Branch requires a Remote.");
 
     var directory = file.DirectoryName!;
     return new Config

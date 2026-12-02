@@ -50,10 +50,14 @@ The configuration is an XML file and is the required positional argument. Its ex
   <ProjectPaths>
     <Path>backend/Backend.slnx</Path>
     <Folder>Backend Services</Folder>
+    <Remote>git@github.com:example/backend.git</Remote>
+    <Branch>main</Branch>
   </ProjectPaths>
   <ProjectPaths>
     <Path>frontend/Frontend.sln</Path>
     <Folder>Frontend</Folder>
+    <Remote>https://github.com/example/frontend.git</Remote>
+    <Branch>develop</Branch>
   </ProjectPaths>
 </configuration>
 ```
@@ -61,12 +65,15 @@ The configuration is an XML file and is the required positional argument. Its ex
 | Element         | Meaning                                                                                 |
 |-----------------|-----------------------------------------------------------------------------------------|
 | `SolutionPath`  | The aggregate solution. It is created if it does not exist.                             |
-| `ProjectPaths`  | Repeat once per source solution. Requires a `Path` and a `Folder`.                      |
+| `ProjectPaths`  | Repeat once per source solution. Requires a `Path` and `Folder`.                      |
 | `Path`          | The source solution to read from or write to.                                           |
 | `Folder`        | The solution folder in the aggregate that holds this source's projects.                 |
+| `Remote`        | Optional git remote to clone during `init` when the source solution is missing.          |
+| `Branch`        | Optional branch to check out when cloning. Defaults to the remote's default branch.     |
 
 Relative paths are resolved against the directory containing the config file; absolute paths are used as-is. The
-config must contain at least one `ProjectPaths` entry, and every entry must have both a `Path` and a `Folder`.
+config must contain at least one `ProjectPaths` entry, and every entry must have both a `Path` and a `Folder`. A
+`Branch` requires a `Remote`.
 
 Use a distinct `Folder` name for each source solution: the folder is treated as owned by that source, so two sources
 sharing a folder would overwrite each other's projects.
@@ -74,11 +81,30 @@ sharing a folder would overwrite each other's projects.
 ## Usage
 
 ```bash
-slnsync slnsync.xml          # sync once
-slnsync slnsync.xml --watch  # sync once, then re-sync on changes
+slnsync init slnsync.xml    # clone missing sources, then sync once
+slnsync slnsync.xml         # sync once
+slnsync slnsync.xml --watch # sync once, then re-sync on changes
 ```
 
 The config file is the only positional argument; `--watch` is optional.
+
+### Initial clone
+
+`slnsync init` clones each source that has a `Remote` configured and whose solution file does not exist yet, then performs
+a one-shot sync. The remote is cloned into the directory that contains the configured `Path`, so:
+
+```xml
+<ProjectPaths>
+  <Path>backend/Backend.slnx</Path>
+  <Remote>git@github.com:example/backend.git</Remote>
+  <Branch>main</Branch>
+</ProjectPaths>
+```
+
+clones the repository to `backend`. Sources without a `Remote`, and sources whose solution already exists, are left
+untouched. If the branch is omitted, the remote's default branch is used.
+
+`init` uses the `git` executable from `PATH`; it does not pull or update repositories that already exist.
 
 ### One-shot sync
 
@@ -116,7 +142,8 @@ and the NuGet trusted publishing policy must allow `publish.yml`.
 
 ## Notes
 
-- `slnsync` only edits solution project and file lists. It does not move, copy, or create files on disk.
+- `slnsync` only edits solution project and file lists. It does not move, copy, or create files on disk; `init` only
+  clones missing remotes and never pulls or updates existing checkouts.
 - Projects and files added manually to a managed folder in the aggregate are removed on the next sync from that source.
 - Files at the root of a `.slnx` source solution are mirrored into the managed folder in the aggregate and written back
   to the source root when the aggregate changes. `.sln` sources have no root-level file equivalent, so such files are
