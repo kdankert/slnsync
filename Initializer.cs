@@ -21,7 +21,9 @@ internal static class Initializer
             return;
         }
 
-        var destination = Path.GetDirectoryName(project.Path)!;
+        var destination = string.IsNullOrWhiteSpace(project.CloneFolder)
+            ? Path.GetDirectoryName(project.Path)!
+            : Path.GetFullPath(project.CloneFolder);
         if (Directory.Exists(destination) && Directory.EnumerateFileSystemEntries(destination).Any())
         {
             throw new InvalidOperationException(

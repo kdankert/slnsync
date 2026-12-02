@@ -134,7 +134,8 @@ static Config ReadConfig(FileInfo file)
         config.ProjectPaths.Add(new ProjectRef(section["Path"] ?? "", section["Folder"] ?? "")
         {
             Remote = section["Remote"],
-            Branch = section["Branch"]
+            Branch = section["Branch"],
+            CloneFolder = section["CloneFolder"]
         });
     }
 
@@ -146,6 +147,8 @@ static Config ReadConfig(FileInfo file)
         throw new InvalidOperationException("Each ProjectPaths entry requires a Path and Folder.");
     if (config.ProjectPaths.Any(p => !string.IsNullOrWhiteSpace(p.Branch) && string.IsNullOrWhiteSpace(p.Remote)))
         throw new InvalidOperationException("A ProjectPaths Branch requires a Remote.");
+    if (config.ProjectPaths.Any(p => !string.IsNullOrWhiteSpace(p.CloneFolder) && string.IsNullOrWhiteSpace(p.Remote)))
+        throw new InvalidOperationException("A ProjectPaths CloneFolder requires a Remote.");
 
     var directory = file.DirectoryName!;
     return new Config
@@ -154,7 +157,13 @@ static Config ReadConfig(FileInfo file)
         ProjectPaths =
         [
             .. config.ProjectPaths
-                .Select(p => p with { Path = Path.GetFullPath(p.Path, directory) })
+                .Select(p => p with
+                {
+                    Path = Path.GetFullPath(p.Path, directory),
+                    CloneFolder = string.IsNullOrWhiteSpace(p.CloneFolder)
+                        ? null
+                        : Path.GetFullPath(p.CloneFolder, directory)
+                })
         ]
     };
 }

@@ -48,10 +48,11 @@ The configuration is an XML file and is the required positional argument. Its ex
 <configuration>
   <SolutionPath>all.slnx</SolutionPath>
   <ProjectPaths>
-    <Path>backend/Backend.slnx</Path>
+    <Path>backend/src/Backend.slnx</Path>
     <Folder>Backend Services</Folder>
     <Remote>git@github.com:example/backend.git</Remote>
     <Branch>main</Branch>
+    <CloneFolder>backend</CloneFolder>
   </ProjectPaths>
   <ProjectPaths>
     <Path>frontend/Frontend.sln</Path>
@@ -70,10 +71,11 @@ The configuration is an XML file and is the required positional argument. Its ex
 | `Folder`        | The solution folder in the aggregate that holds this source's projects.                 |
 | `Remote`        | Optional git remote to clone during `init` when the source solution is missing.          |
 | `Branch`        | Optional branch to check out when cloning. Defaults to the remote's default branch.     |
+| `CloneFolder`   | Optional folder to clone into, resolved like `Path`. Defaults to the directory of `Path`. |
 
 Relative paths are resolved against the directory containing the config file; absolute paths are used as-is. The
 config must contain at least one `ProjectPaths` entry, and every entry must have both a `Path` and a `Folder`. A
-`Branch` requires a `Remote`.
+`Branch` or `CloneFolder` requires a `Remote`.
 
 Use a distinct `Folder` name for each source solution: the folder is treated as owned by that source, so two sources
 sharing a folder would overwrite each other's projects.
@@ -91,18 +93,21 @@ The config file is the only positional argument; `--watch` is optional.
 ### Initial clone
 
 `slnsync init` clones each source that has a `Remote` configured and whose solution file does not exist yet, then performs
-a one-shot sync. The remote is cloned into the directory that contains the configured `Path`, so:
+a one-shot sync. By default the remote is cloned into the directory that contains the configured `Path`. Use
+`CloneFolder` when the solution is nested inside the repository, so the whole repository is cloned to the right place:
 
 ```xml
 <ProjectPaths>
-  <Path>backend/Backend.slnx</Path>
-  <Remote>git@github.com:example/backend.git</Remote>
+  <Path>GbxRemote.Net/src/GbxRemote.Net.slnx</Path>
+  <Folder>GbxRemote.Net</Folder>
+  <Remote>git@github.com:EvoEsports/GbxRemote.Net.git</Remote>
   <Branch>main</Branch>
+  <CloneFolder>GbxRemote.Net</CloneFolder>
 </ProjectPaths>
 ```
 
-clones the repository to `backend`. Sources without a `Remote`, and sources whose solution already exists, are left
-untouched. If the branch is omitted, the remote's default branch is used.
+This clones the repository to `GbxRemote.Net`, not `GbxRemote.Net/src`. Sources without a `Remote`, and sources whose
+solution already exists, are left untouched. If the branch is omitted, the remote's default branch is used.
 
 `init` uses the `git` executable from `PATH`; it does not pull or update repositories that already exist.
 
